@@ -46,6 +46,10 @@ function Breadcrumbs() {
   return <nav className="breadcrumbs" aria-label="Breadcrumb"><Link to="/">{'\u0939\u094b\u092e\u092a\u0947\u091c'}</Link><span aria-hidden="true">/</span><Link to={`/${section}`}>{label}</Link><span aria-hidden="true">/</span><span className="breadcrumb-current" aria-current="page">{current}</span></nav>;
 }
 
+function LoadingScreen({ label = 'लोड हुँदैछ…' }) {
+  return <main className="loading-screen" role="status" aria-live="polite"><img src="/palpa-pressroom-emblem.png" alt="" /><span className="loading-spinner" aria-hidden="true" /><p>{label}</p></main>;
+}
+
 function ArticleCard({ article, featured = false }) {
   return <Link to={`/article/${article.slug}`} className={`article-card ${featured ? 'featured' : ''}`}>
     <div className="card-image">{article.imageUrl ? <img src={imageSource(article.imageUrl)} alt="" /> : <div className="image-placeholder"><span>{article.category === 'news' ? 'पाल्पाका ताजा समाचार' : 'विचार र दृष्टिकोण'}</span></div>}<span className="category-pill">{categoryName(article.category)}</span></div>
@@ -55,12 +59,14 @@ function ArticleCard({ article, featured = false }) {
 
 function Listing({ category }) {
   const [articles, setArticles] = useState([]); const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [searchText, setSearchText] = useState(''); const [activeSearch, setActiveSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState(category || 'all'); const [sortOrder, setSortOrder] = useState('newest');
   const [headlineIndex, setHeadlineIndex] = useState(0);
   useEffect(() => {
     setFilterCategory(category || 'all');
-    request('/articles').then(setArticles).catch((e) => setError(e.message));
+    setLoading(true); setError('');
+    request('/articles').then(setArticles).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, [category]);
   const matchesCategory = (article, selected) => selected === 'opinion' ? ['opinion', 'blog'].includes(article.category) : article.category === selected;
   const headlineSlides = articles.filter((article) => category ? matchesCategory(article, category) : article.category === 'news').slice(0, 5);
@@ -78,6 +84,7 @@ function Listing({ category }) {
     .sort((a, b) => sortOrder === 'oldest' ? new Date(a.publishedAt) - new Date(b.publishedAt) : new Date(b.publishedAt) - new Date(a.publishedAt));
   function submitSearch(event) { event.preventDefault(); setActiveSearch(searchText.trim()); }
   function clearDiscovery() { setSearchText(''); setActiveSearch(''); setFilterCategory(category || 'all'); setSortOrder('newest'); }
+  if (loading) return <LoadingScreen label="ताजा समाचार लोड हुँदैछन्…" />;
   return <><section className="hero"><div className="hero-kicker"><span /> पाल्पाको आवाज, विश्वासिलो समाचार</div><div className="hero-title-row"><h1>{heading}<em>।</em></h1>{activeHeadline && <span className="headline-count">मुख्य शीर्षक {String(headlineIndex + 1).padStart(2, '0')} / {String(headlineSlides.length).padStart(2, '0')}</span>}</div>{activeHeadline ? <div className="headline-slider"><Link className="headline-image" to={`/article/${activeHeadline.slug}`} aria-label={`${activeHeadline.title} पढ्नुहोस्`}>{activeHeadline.imageUrl ? <img src={imageSource(activeHeadline.imageUrl)} alt="" /> : <div className="headline-image-placeholder"><span>पाल्पा प्रेसरूम</span></div>}</Link><div className="headline-copy"><span className="eyebrow">{['opinion', 'blog'].includes(category) ? 'आजको विचार' : 'आजका मुख्य समाचार'}</span><Link to={`/article/${activeHeadline.slug}`}><h2>{activeHeadline.title}</h2><p>{activeHeadline.summary}</p><span className="headline-read">पूरा पढ्नुहोस् ↗</span></Link></div>{headlineSlides.length > 1 && <div className="headline-controls"><button type="button" aria-label="अघिल्लो शीर्षक" onClick={() => setHeadlineIndex((headlineIndex - 1 + headlineSlides.length) % headlineSlides.length)}>←</button><div className="headline-dots">{headlineSlides.map((slide, index) => <button key={slide._id} type="button" className={index === headlineIndex ? 'active' : ''} aria-label={`शीर्षक ${index + 1}`} onClick={() => setHeadlineIndex(index)} />)}</div><button type="button" aria-label="अर्को शीर्षक" onClick={() => setHeadlineIndex((headlineIndex + 1) % headlineSlides.length)}>→</button></div>}</div> : <p>हाम्रो समुदायलाई असर गर्ने घटना, विचार र कथाहरूको निष्पक्ष प्रस्तुति।</p>}<div className="hero-bottom"><span>अंक नं. ०१</span><span>हरेक हप्ता नयाँ सामग्री</span><span>पाल्पा, नेपाल</span></div></section>
     <main className="content"><div className="section-heading"><div><span className="eyebrow">सम्पादकीय कक्षबाट</span><h2>{category ? (category === 'news' ? 'समाचार तथा जानकारी' : 'विचार तथा दृष्टिकोण') : 'नयाँ सामग्री'}</h2></div><span className="story-count">{visibleArticles.length.toLocaleString('ne-NP')} सामग्री</span></div>
     <section className="discovery-panel"><form className="search-form" onSubmit={submitSearch}><label htmlFor="article-search">समाचार वा लेख खोज्नुहोस्</label><div className="search-input-row"><input id="article-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="शीर्षक, विषय वा शब्द लेख्नुहोस्…" /><button className="button" type="submit">खोज्नुहोस् <span>⌕</span></button></div></form><div className="filter-row"><label>विभाग<select value={filterCategory} onChange={(event) => setFilterCategory(event.target.value)}><option value="all">सबै सामग्री</option>{Object.entries(categoryLabels).filter(([value]) => value !== 'blog').map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>क्रम<select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}><option value="newest">नयाँ पहिले</option><option value="oldest">पुराना पहिले</option></select></label><button className="quiet-button" type="button" onClick={clearDiscovery}>फिल्टर हटाउनुहोस्</button></div></section>
@@ -93,9 +100,9 @@ function ArticlePage() {
 }
 
 function Login() {
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const navigate = useNavigate();
-  async function submit(event) { event.preventDefault(); setError(''); try { const data = await request('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }); localStorage.setItem('pressroom-token', data.token); navigate('/admin'); } catch (e) { setError(e.message); } }
-  return <main className="login-wrap"><div className="login-card"><Link to="/" className="back-link">← पाल्पा प्रेसरूममा फर्कनुहोस्</Link><span className="eyebrow">सम्पादकीय कक्ष</span><h1>स्वागत छ।</h1><p>समाचार व्यवस्थापन गर्न लगइन गर्नुहोस्।</p><form onSubmit={submit}><label>इमेल<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" /></label><label>पासवर्ड<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>{error && <p className="form-error">{error}</p>}<button className="button" type="submit">लगइन गर्नुहोस् <span>↗</span></button></form><p className="register-prompt">नयाँ सम्पादक? <Link to="/admin/register">निमन्त्रणा कोडबाट खाता खोल्नुहोस्</Link></p></div></main>;
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [submitting, setSubmitting] = useState(false); const navigate = useNavigate();
+  async function submit(event) { event.preventDefault(); setError(''); setSubmitting(true); try { const data = await request('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }); localStorage.setItem('pressroom-token', data.token); navigate('/admin'); } catch (e) { setError(e.message); } finally { setSubmitting(false); } }
+  return <main className="login-wrap"><div className="login-card"><Link to="/" className="back-link">← पाल्पा प्रेसरूममा फर्कनुहोस्</Link><span className="eyebrow">सम्पादकीय कक्ष</span><h1>स्वागत छ।</h1><p>समाचार व्यवस्थापन गर्न लगइन गर्नुहोस्।</p><form onSubmit={submit}><label>इमेल<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" /></label><label>पासवर्ड<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>{error && <p className="form-error">{error}</p>}<button className="button" type="submit" disabled={submitting}>{submitting ? <><span className="button-spinner" aria-hidden="true" /> लगइन हुँदैछ…</> : <>लगइन गर्नुहोस् <span>↗</span></>}</button></form><p className="register-prompt">नयाँ सम्पादक? <Link to="/admin/register">निमन्त्रणा कोडबाट खाता खोल्नुहोस्</Link></p></div></main>;
 }
 
 function Register() {
@@ -112,10 +119,11 @@ function Register() {
 
 const blank = { title: '', summary: '', body: '', category: 'news', imageUrl: '', author: 'सम्पादकीय टोली', tags: '', status: 'draft' };
 function Admin() {
-  const [articles, setArticles] = useState([]); const [form, setForm] = useState(blank); const [editing, setEditing] = useState(''); const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [uploading, setUploading] = useState(false); const navigate = useNavigate(); const token = localStorage.getItem('pressroom-token');
+  const [articles, setArticles] = useState([]); const [form, setForm] = useState(blank); const [editing, setEditing] = useState(''); const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [uploading, setUploading] = useState(false); const [loading, setLoading] = useState(true); const navigate = useNavigate(); const token = localStorage.getItem('pressroom-token');
   const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  async function load() { try { setArticles(await request('/admin/articles', { headers: auth })); } catch (e) { if (e.message.includes('लगइन') || e.message.includes('सत्र')) { localStorage.removeItem('pressroom-token'); navigate('/admin/login'); } else setError(e.message); } }
+  async function load() { setLoading(true); try { setArticles(await request('/admin/articles', { headers: auth })); } catch (e) { if (e.message.includes('लगइन') || e.message.includes('सत्र')) { localStorage.removeItem('pressroom-token'); navigate('/admin/login'); } else setError(e.message); } finally { setLoading(false); } }
   useEffect(() => { if (!token) navigate('/admin/login'); else load(); }, []);
+  if (loading) return <LoadingScreen label="सम्पादकीय कक्ष खुल्दैछ…" />;
   function update(key, value) { setForm((current) => ({ ...current, [key]: value })); }
   function edit(article) { setEditing(article._id); setForm({ ...article, category: article.category === 'blog' ? 'opinion' : article.category, tags: (article.tags || []).join(', ') }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   async function uploadImage(file) { const data = new FormData(); data.append('image', file); setError(''); setMessage(''); setUploading(true); try { const result = await request('/admin/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: data }); update('imageUrl', result.imageUrl); setMessage('तस्बिर अपलोड भयो।'); } catch (e) { setError(e.message); } finally { setUploading(false); } }
