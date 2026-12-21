@@ -4,6 +4,7 @@ client/dist/
 .env
 .env.*
 !.env.example
+!client/.env.production
 *.pem
 *.key
 *.p12
