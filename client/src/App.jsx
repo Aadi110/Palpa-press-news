@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://palpaback.vercel.app/api' : 'http://localhost:5000/api');
 const API_ORIGIN = new URL(API).origin;
 const imageSource = (url) => url?.startsWith('/uploads/') ? `${API_ORIGIN}${url}` : url;
 const categoryLabels = { news: 'समाचार', business: 'बिजनेस', lifestyle: 'जीवनशैली', entertainment: 'मनोरञ्जन', opinion: 'विचार', blog: 'विचार', sports: 'खेलकुद', other: 'अन्य' };

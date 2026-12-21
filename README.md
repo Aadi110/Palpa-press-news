@@ -41,6 +41,6 @@ Articles support title, slug, summary, body, category, image URL, author, tags a
 
 ## Production notes
 
-Set `CLIENT_ORIGIN` to the deployed frontend origin. Build the client with `npm run build`; the API can run with `npm start`. Use a strong unique JWT secret and bootstrap password, HTTPS, database backups and a managed image storage service before deploying publicly.
+For Vercel, set `VITE_API_URL=https://palpaback.vercel.app/api` in the frontend project. In the backend project, set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_REGISTRATION_KEY`; set `CLIENT_ORIGIN=https://palpapressroom.vercel.app`. The API needs these variables at runtime because local `.env` files are not deployed. Build the client with `npm run build`; the API can run with `npm start`.
 
 Article covers are required. Admins can provide an image URL or upload a JPG, PNG, or WebP image up to 8 MB. Uploaded files are served from the API's server/uploads directory.

@@ -15,8 +15,9 @@ const app = express();
 const port = process.env.PORT || 5000;
 const uploadDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads');
 const configuredOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const productionFrontendOrigin = 'https://palpapressroom.vercel.app';
 const localOrigins = new Set([5173, 5174, 5175, 5176, 5177, 5178, 5179].flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]));
-app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === configuredOrigin || localOrigins.has(origin)) }));
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === configuredOrigin || origin === productionFrontendOrigin || localOrigins.has(origin)) }));
 app.use(express.json({ limit: '1mb' }));
 app.use('/uploads', express.static(uploadDir, { dotfiles: 'deny', maxAge: '1d' }));
 
