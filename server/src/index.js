@@ -124,6 +124,14 @@ app.get('/api/admin/articles', requireAdmin, async (_req, res, next) => {
   catch (error) { next(error); }
 });
 
+app.get('/api/admin/me', requireAdmin, async (req, res, next) => {
+  try {
+    const admin = await Admin.findById(req.adminId).select('email');
+    if (!admin) return res.status(404).json({ message: 'सम्पादक खाता भेटिएन।' });
+    res.json({ id: admin.id, email: admin.email });
+  } catch (error) { next(error); }
+});
+
 app.post('/api/admin/articles', requireAdmin, async (req, res, next) => {
   try {
     const data = { ...req.body, slug: slugify(req.body.title || ''), publishedBy: req.adminId };
