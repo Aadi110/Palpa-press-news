@@ -47,7 +47,7 @@ function Breadcrumbs() {
 }
 
 function LoadingScreen({ label = 'लोड हुँदैछ…' }) {
-  return <main className="loading-screen" role="status" aria-live="polite"><img src="/palpa-pressroom-emblem.png" alt="" /><span className="loading-spinner" aria-hidden="true" /><p>{label}</p></main>;
+  return <main className="loading-screen" role="status" aria-live="polite"><span className="loading-emblem"><img src="/palpa-pressroom-emblem.png" alt="" /></span><p>{label}</p></main>;
 }
 
 function ArticleCard({ article, featured = false }) {
