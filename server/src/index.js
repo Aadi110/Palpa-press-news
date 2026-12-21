@@ -30,7 +30,10 @@ const publicArticle = (article) => {
   const { author, publishedBy, ...data } = article.toObject();
   return { ...data, id: article._id };
 };
-const adminArticle = (article, adminId) => ({ ...article.toObject(), id: article._id, canDelete: String(article.publishedBy || '') === String(adminId) });
+const adminArticle = (article, adminId) => {
+  const isPublisher = String(article.publishedBy || '') === String(adminId);
+  return { ...article.toObject(), id: article._id, canEdit: isPublisher, canDelete: isPublisher };
+};
 
 function requireAdmin(req, res, next) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -138,7 +141,7 @@ app.put('/api/admin/articles/:id', requireAdmin, async (req, res, next) => {
     if (data.slug || data.title) data.slug = slugify(data.slug || data.title);
     if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date();
     if (data.status === 'draft') data.publishedAt = null;
-    const article = await Article.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+    const article = await Article.findOneAndUpdate({ _id: req.params.id, publishedBy: req.adminId }, data, { new: true, runValidators: true });
     if (!article) return res.status(404).json({ message: 'समाचार भेटिएन।' });
     res.json(adminArticle(article, req.adminId));
   } catch (error) { next(error); }
