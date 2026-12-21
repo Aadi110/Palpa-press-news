@@ -1,7 +1,18 @@
 node_modules/
 client/dist/
-server/.env
+# Local environment files and credentials (keep example templates tracked).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+*-credentials.json
 server/uploads/
 .DS_Store
+Thumbs.db
 npm-debug.log*
 *.log
