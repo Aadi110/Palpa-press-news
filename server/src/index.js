@@ -26,7 +26,11 @@ const imageUpload = multer({
 });
 
 const slugify = (value) => value.toLowerCase().trim().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
-const publicArticle = (article) => ({ ...article.toObject(), id: article._id });
+const publicArticle = (article) => {
+  const { author, publishedBy, ...data } = article.toObject();
+  return { ...data, id: article._id };
+};
+const adminArticle = (article, adminId) => ({ ...article.toObject(), id: article._id, canDelete: String(article.publishedBy || '') === String(adminId) });
 
 function requireAdmin(req, res, next) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -113,36 +117,38 @@ app.get('/api/articles/:slug', async (req, res, next) => {
 });
 
 app.get('/api/admin/articles', requireAdmin, async (_req, res, next) => {
-  try { res.json((await Article.find().sort({ updatedAt: -1 })).map(publicArticle)); }
+  try { res.json((await Article.find().sort({ updatedAt: -1 })).map((article) => adminArticle(article, _req.adminId))); }
   catch (error) { next(error); }
 });
 
 app.post('/api/admin/articles', requireAdmin, async (req, res, next) => {
   try {
-    const data = { ...req.body, slug: slugify(req.body.slug || req.body.title || '') };
+    const data = { ...req.body, slug: slugify(req.body.title || ''), publishedBy: req.adminId };
     if (!data.slug) return res.status(400).json({ message: 'शीर्षक आवश्यक छ।' });
     if (data.status === 'published') data.publishedAt = new Date();
     const article = await Article.create(data);
-    res.status(201).json(publicArticle(article));
+    res.status(201).json(adminArticle(article, req.adminId));
   } catch (error) { next(error); }
 });
 
 app.put('/api/admin/articles/:id', requireAdmin, async (req, res, next) => {
   try {
     const data = { ...req.body };
+    delete data.publishedBy;
     if (data.slug || data.title) data.slug = slugify(data.slug || data.title);
     if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date();
     if (data.status === 'draft') data.publishedAt = null;
     const article = await Article.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
     if (!article) return res.status(404).json({ message: 'समाचार भेटिएन।' });
-    res.json(publicArticle(article));
+    res.json(adminArticle(article, req.adminId));
   } catch (error) { next(error); }
 });
 
 app.delete('/api/admin/articles/:id', requireAdmin, async (req, res, next) => {
   try {
-    const article = await Article.findByIdAndDelete(req.params.id);
+    const article = await Article.findOne({ _id: req.params.id, publishedBy: req.adminId });
     if (!article) return res.status(404).json({ message: 'समाचार भेटिएन।' });
+    await article.deleteOne();
     res.status(204).end();
   } catch (error) { next(error); }
 });

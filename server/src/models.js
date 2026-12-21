@@ -8,6 +8,7 @@ const articleSchema = new mongoose.Schema({
   category: { type: String, enum: ['news', 'business', 'lifestyle', 'entertainment', 'opinion', 'sports', 'other', 'blog'], default: 'news' },
   imageUrl: { type: String, required: true, trim: true },
   author: { type: String, default: 'सम्पादकीय टोली' },
+  publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null, index: true },
   tags: [{ type: String, trim: true }],
   status: { type: String, enum: ['draft', 'published'], default: 'draft' },
   publishedAt: { type: Date, default: null }
