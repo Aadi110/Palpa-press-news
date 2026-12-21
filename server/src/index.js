@@ -5,30 +5,22 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
-import path from 'node:path';
-import { mkdir } from 'node:fs/promises';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { timingSafeEqual } from 'node:crypto';
 import { Article, Admin } from './models.js';
 
 const app = express();
 const port = process.env.PORT || 5000;
-const uploadDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads');
 const configuredOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const productionFrontendOrigin = 'https://palpapressroom.vercel.app';
 const localOrigins = new Set([5173, 5174, 5175, 5176, 5177, 5178, 5179].flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]));
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || origin === configuredOrigin || origin === productionFrontendOrigin || localOrigins.has(origin)) }));
 app.use(express.json({ limit: '1mb' }));
-app.use('/uploads', express.static(uploadDir, { dotfiles: 'deny', maxAge: '1d' }));
 
-const imageExtensions = new Map([['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/webp', '.webp']]);
+const acceptedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const imageUpload = multer({
-  storage: multer.diskStorage({
-    destination: uploadDir,
-    filename: (_req, file, callback) => callback(null, `${randomUUID()}${imageExtensions.get(file.mimetype) || ''}`)
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
-  fileFilter: (_req, file, callback) => imageExtensions.has(file.mimetype)
+  fileFilter: (_req, file, callback) => acceptedImageTypes.has(file.mimetype)
     ? callback(null, true)
     : callback(new Error('कृपया JPG, PNG वा WebP तस्बिर छान्नुहोस्।'))
 });
@@ -79,9 +71,27 @@ app.post('/api/auth/register', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-app.post('/api/admin/upload', requireAdmin, imageUpload.single('image'), (req, res) => {
+app.post('/api/admin/upload', requireAdmin, imageUpload.single('image'), (req, res, next) => {
   if (!req.file) return res.status(400).json({ message: 'अपलोड गर्न तस्बिर छान्नुहोस्।' });
-  res.status(201).json({ imageUrl: `/uploads/${req.file.filename}` });
+  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'articleImages' });
+  const uploadStream = bucket.openUploadStream(req.file.originalname, { metadata: { contentType: req.file.mimetype } });
+  uploadStream.once('error', next);
+  uploadStream.once('finish', () => res.status(201).json({ imageUrl: `/uploads/${uploadStream.id.toString()}` }));
+  uploadStream.end(req.file.buffer);
+});
+
+app.get('/uploads/:id', async (req, res, next) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).end();
+  try {
+    const id = new mongoose.Types.ObjectId(req.params.id);
+    const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'articleImages' });
+    const file = await bucket.find({ _id: id }).next();
+    if (!file) return res.status(404).end();
+    res.set('Content-Type', file.metadata?.contentType || 'application/octet-stream');
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.set('X-Content-Type-Options', 'nosniff');
+    bucket.openDownloadStream(id).on('error', next).pipe(res);
+  } catch (error) { next(error); }
 });
 
 app.get('/api/articles', async (req, res, next) => {
@@ -148,7 +158,6 @@ app.use((error, _req, res, _next) => {
 
 async function start() {
   if (!process.env.JWT_SECRET) throw new Error('Set JWT_SECRET in server/.env.');
-  await mkdir(uploadDir, { recursive: true });
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/pressroom');
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     const email = process.env.ADMIN_EMAIL.toLowerCase().trim();
